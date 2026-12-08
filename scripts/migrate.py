@@ -90,7 +90,7 @@ def notify(subject, body="", key=None, cooldown=0):
 # ---------------------------------------------------------------- 1. launch target
 # Polite capacity polling, following OCI API guidance: a modest steady rate, random jitter so
 # requests never align on a fixed beat, and exponential backoff when the API returns 429.
-BASE_INTERVAL = 120                      # s between launch attempts (~720/day; each shape+FD every ~12 min)
+BASE_INTERVAL = 60                       # s between launch attempts (~1400/day; each shape+FD every ~6 min)
 JITTER = 0.25                            # +/- 25 %
 BACKOFF_START, BACKOFF_MAX = 300, 3600   # on 429: 5 min, doubling, capped at 1 h
 
@@ -131,8 +131,9 @@ def launch_target():
                     if not P.is_capacity_error(e):
                         raise
                     throttled = 0
-                    if n % 30 == 1:  # about once an hour
-                        log(f"attempt {n}: {e.message} ({size}, {fd})")
+                    if n % 60 == 0:  # about once an hour: a summary of the whole rotation, not one combination
+                        log(f"attempt {n}: {e.message} - still trying all {len(tries)} combinations "
+                            f"({', '.join(f'{s[0]} OCPU/{s[1]} GB' for s in P.ARM_TRY_SIZES)} x {len(P.FAULT_DOMAINS)} fault domains)")
                 except Exception as e:  # transient network errors: wait longer than usual
                     log(f"attempt {n}: {type(e).__name__}: {e}")
                     pause(BASE_INTERVAL * 2)
